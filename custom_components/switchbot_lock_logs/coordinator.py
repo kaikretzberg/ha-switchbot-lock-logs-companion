@@ -18,6 +18,11 @@ from .lock_logs.models import LogEntry
 
 _LOGGER = logging.getLogger(__name__)
 
+# Lock clocks drift: a Lock Ultra Max ran ~17 s behind Home Assistant, so the
+# unlock's own record carried a timestamp before the observed state change.
+# The baseline already excludes every record known before the unlock.
+LOCK_CLOCK_TOLERANCE = 60
+
 
 class LogsCoordinator(DataUpdateCoordinator[list[LogEntry]]):
     """Keep failures visible; cached history is never returned as a successful read."""
@@ -108,7 +113,7 @@ class LogsCoordinator(DataUpdateCoordinator[list[LogEntry]]):
         if self._live_task is not None and not self._live_task.done():
             return
         self._access_baseline = {record.raw for record in self.data or []}
-        self.access_since = int(dt_util.utcnow().timestamp()) - 5
+        self.access_since = int(dt_util.utcnow().timestamp()) - LOCK_CLOCK_TOLERANCE
         self.sync_pending = True
         self.async_update_listeners()
         self._live_task = self.hass.async_create_background_task(

@@ -752,6 +752,53 @@ async def test_unlock_listener_reads_one_then_retries_and_merges(hass, parent):
     assert not manager.sync_pending
 
 
+async def test_unlock_listener_tolerates_a_lock_clock_behind_home_assistant(
+    hass, parent
+):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.switchbot_lock_logs.coordinator import (
+        LOCK_CLOCK_TOLERANCE,
+    )
+
+    _, manager = await setup_coordinator(hass, parent)
+    unlock = parse_response(OPEN_RECORD, parent.device.id, "lock_pro")
+    old = replace(unlock, raw="known-before-unlock")
+    manager.async_set_updated_data([old])
+    await manager.store.set_user(parent.device.id, 7, "Kai")
+    now = int(dt_util.utcnow().timestamp())
+    behind = replace(unlock, timestamp=now - 17, raw="clock-behind")
+    stale = replace(
+        unlock, timestamp=now - LOCK_CLOCK_TOLERANCE - 30, raw="older-than-unlock"
+    )
+    event = SimpleNamespace(
+        data={
+            "old_state": SimpleNamespace(state="locked"),
+            "new_state": SimpleNamespace(state="unlocking"),
+        }
+    )
+    emitted = []
+    remove = hass.bus.async_listen("switchbot_lock_logs_access", emitted.append)
+    with patch.object(manager.client, "fetch", return_value=[behind]) as fetch:
+        manager.handle_lock_state(event)
+        await manager._live_task
+    await hass.async_block_till_done()
+    fetch.assert_awaited_once_with(0, 1)
+    assert [e.data["user_name"] for e in emitted] == ["Kai"]
+    assert LogSensor(manager, "last_user", parent.device).native_value == "Kai"
+    emitted.clear()
+    with patch.object(manager.client, "fetch", return_value=[stale]):
+        manager.handle_lock_state(event)
+        await manager._live_task
+    await hass.async_block_till_done()
+    assert emitted == []
+    remove()
+    await manager.async_shutdown()
+
+
 async def test_access_view_filters_locks_and_pairs_unlatch(hass, parent):
     from dataclasses import replace
 
