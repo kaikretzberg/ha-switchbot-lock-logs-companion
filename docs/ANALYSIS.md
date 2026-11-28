@@ -22,6 +22,12 @@ and `(1, 15, 64)`, with credential IDs in the payload. Unknown combinations rema
 raw events and do not become fingerprint accesses. The access view pairs
 unlock/unlatch records for the same user within 15 seconds; separate unlocks remain.
 
+Lock clocks can run behind Home Assistant. On an analyzed Lock Ultra Max the record
+of an unlock carried a timestamp about 17 s before the lock entity changed state,
+although it was readable 2 to 3 s after the change. The live access sync therefore
+accepts records up to 60 s older than the state change (`LOCK_CLOCK_TOLERANCE`);
+records known before the unlock are still excluded by the baseline.
+
 Protocol provenance: [original integration](https://github.com/hacker-home-chile/ha-switchbot-lock-logs)
 and [PySwitchbot reference](https://github.com/hacker-home-chile/pySwitchbot).
 License notices remain in LICENSE and PYSWITCHBOT_LICENSE.
