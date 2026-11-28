@@ -21,8 +21,10 @@ Home Assistant entities, cards and automations.
 - Your lock is already configured in **SwitchBot Bluetooth** and reachable
   through Home Assistant Bluetooth or a compatible Bluetooth proxy.
 - For fingerprint access names: a **SwitchBot Lock Pro or Lock Ultra** with a fingerprint keypad.
+  A **Lock Ultra Max** with Keypad Vision Pro also names fingerprint and face
+  openings; PIN, NFC and palm vein follow the predicted credential order.
   Other recognized SwitchBot lock models can expose their available history;
-  the access view requires a fingerprint record with a user ID.
+  the access view requires a credential record with a user ID.
 - **HACS** for the recommended installation.
 
 A Matter-only connection does not provide the Bluetooth history used here.
@@ -161,8 +163,10 @@ Report problems in [GitHub Issues](https://github.com/kaikretzberg/ha-switchbot-
 - Dein Schloss ist in **SwitchBot Bluetooth** eingerichtet und über Bluetooth
   oder einen kompatiblen Bluetooth-Proxy erreichbar.
 - Für Namen bei Fingerabdruck-Zutritten: **SwitchBot Lock Pro oder Lock Ultra** mit Fingerabdruck-Keypad.
+  Ein **Lock Ultra Max** mit Keypad Vision Pro benennt zusätzlich Öffnungen per
+  Fingerabdruck und Gesicht; PIN, NFC und Venenscan folgen der vermuteten Reihenfolge.
   Andere erkannte SwitchBot-Schlossmodelle können ihren verfügbaren Verlauf
-  liefern; die Zutrittsansicht benötigt Fingerabdruck-Ereignisse mit Benutzer-ID.
+  liefern; die Zutrittsansicht benötigt Zutrittsereignisse mit Benutzer-ID.
 - **HACS** für die empfohlene Installation.
 
 Eine reine Matter-Verbindung liefert diese Bluetooth-Historie nicht.

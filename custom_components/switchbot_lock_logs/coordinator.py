@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from .access import fingerprint_accesses
 from .const import DOMAIN
 from .lock_logs.client import CompatibilityError, LockLogsClient
-from .lock_logs.models import LogEntry
+from .lock_logs.models import CREDENTIAL_SOURCES, LogEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -130,7 +130,7 @@ class LogsCoordinator(DataUpdateCoordinator[list[LogEntry]]):
             access = self.latest_access()
             if (
                 access is not None
-                and access.as_dict({})["source_name"] == "fingerprint"
+                and access.as_dict({})["source_name"] in CREDENTIAL_SOURCES
             ):
                 self._publish_access(access)
         finally:

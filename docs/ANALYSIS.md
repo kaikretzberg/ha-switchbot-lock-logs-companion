@@ -35,3 +35,27 @@ to identify names. `credential_hex` exposes the original two bytes. Other payloa
 prefixes, actions 19/22 and records without credentials remain unknown and are
 excluded from the access view. Old Ultra archive records are redecoded from their
 unchanged raw bytes when loaded, so another full download is not required.
+
+Lock Ultra Max with Keypad Vision Pro uses the same opening sequence. Its six-byte
+payload is `<keypad byte> <credential type> <ID low> <ID high> 00 00`. The first
+byte was constant on the analyzed lock but differs on every analyzed model, so it
+is preserved in `raw` and not required. The credential type follows the order of
+PySwitchbot's keypad_vision password count command: 1 PIN, 2 NFC, 3 fingerprint,
+4 duress PIN, 5 duress fingerprint, 6 face, 7 palm vein. Types 3 and 6 were
+correlated with presence history of two people over several days (two face IDs,
+two fingerprint IDs, ID 0 included); the other types are labelled as predicted
+until an app event confirms them. The mapping key is type × 10000 + ID, and
+`credential_type`, `credential_id` and `credential_hex` expose the parts.
+
+Other Ultra Max records observed without credentials, kept as unknown raw events:
+
+| source, action, value | observed meaning |
+| --- | --- |
+| `2, 22, 0` then `1, 22, 64` | unlock and unlatch without credential (app, Home Assistant, knob) |
+| `3, 128, 0` / `3, 0, 0` | door opened / door closed |
+| `1, 18, 32` | locked shortly after the door closed |
+| `1, 19, 32` | timed lock |
+| `1, 19, 0` | daily record at a fixed time |
+| `1, 12, 0` | lock command while already locked |
+
+Responses to `57001405` are returned newest first.

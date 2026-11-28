@@ -3,6 +3,27 @@
 from dataclasses import asdict, dataclass
 from typing import Any
 
+# Lock Ultra Max with Keypad Vision Pro: payload byte 1 names the credential
+# type. Fingerprint (3) and face (6) were correlated with presence history; the
+# other names follow the credential order of PySwitchbot's keypad_vision
+# password count command and still need an app or live confirmation.
+ULTRA_MAX_METHODS = {
+    1: "pin",
+    2: "nfc",
+    3: "fingerprint",
+    4: "duress_pin",
+    5: "duress_fingerprint",
+    6: "face",
+    7: "palm_vein",
+}
+ULTRA_MAX_CORRELATED = frozenset({3, 6})
+# Mapping key = credential type * 10000 + credential ID, so face 0 and
+# fingerprint 0 never share one name.
+ULTRA_MAX_KEY_FACTOR = 10000
+MAX_USER_ID = max(ULTRA_MAX_METHODS) * ULTRA_MAX_KEY_FACTOR + ULTRA_MAX_KEY_FACTOR - 1
+# Source names that identify a person; everything else stays a raw event.
+CREDENTIAL_SOURCES = frozenset({"fingerprint", *ULTRA_MAX_METHODS.values()})
+
 
 @dataclass(frozen=True, slots=True)
 class LogEntry:
@@ -31,6 +52,8 @@ class LogEntry:
             return self._lock_pro_labels(result)
         if self.model == "lock_ultra":
             return self._lock_ultra_labels(result)
+        if self.model == "lock_ultra_max":
+            return self._lock_ultra_max_labels(result)
         # Labels are from the reference fork, not independent protocol validation.
         result["action_name"] = ACTION_NAMES.get(self.action, f"unknown_{self.action}")
         result["source_name"] = SOURCE_NAMES.get(self.source, f"unknown_{self.source}")
@@ -42,6 +65,37 @@ class LogEntry:
             4: "failed",
         }.get(self.action)
         result["interpretation"] = "reference_fork"
+        return result
+
+    def _lock_ultra_max_labels(self, result: dict[str, Any]) -> dict[str, Any]:
+        """Label the keypad credential opening sequence of the Ultra Max only."""
+        action = {
+            (2, 15, 0): "unlock",
+            (1, 15, 64): "unlatch",
+        }.get((self.source, self.action, self.value))
+        method = self.user_id // ULTRA_MAX_KEY_FACTOR if self.user_id is not None else 0
+        source = ULTRA_MAX_METHODS.get(method)
+        known = action is not None and source is not None
+        result.update(
+            action_name=action
+            if known
+            else f"unknown_event_{self.source}_{self.action}_{self.value}",
+            source_name=source if known else f"unknown_{self.action}",
+            result="success" if known else None,
+            interpretation=(
+                "lock_ultra_max_presence_correlated"
+                if method in ULTRA_MAX_CORRELATED
+                else "lock_ultra_max_predicted"
+            )
+            if known
+            else "lock_ultra_max_unverified",
+            user_id_interpretation="keypad_credential_type_and_id" if known else None,
+            credential_type=method if known else None,
+            credential_id=self.user_id % ULTRA_MAX_KEY_FACTOR
+            if known and self.user_id is not None
+            else None,
+            credential_hex=self.payload[4:8] if known else None,
+        )
         return result
 
     def _lock_ultra_labels(self, result: dict[str, Any]) -> dict[str, Any]:

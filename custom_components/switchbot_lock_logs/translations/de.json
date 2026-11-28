@@ -155,7 +155,7 @@
         },
         "user_id": {
           "name": "Benutzer-ID",
-          "description": "Zuordnungs-ID aus dem Protokoll (0–65535). Beim Lock Ultra werden beide Kennungsbytes erhalten; Namen über den Zeitstempel mit der App abgleichen."
+          "description": "Zuordnungs-ID aus dem Protokoll (0–79999). Beim Lock Ultra werden beide Kennungsbytes erhalten. Beim Lock Ultra Max gilt Kennungsart × 10000 + Kennungs-ID (z. B. 60001 = Gesicht 1, 30013 = Fingerabdruck 13); Namen über den Zeitstempel mit der App abgleichen."
         },
         "name": {
           "name": "Name",
@@ -173,7 +173,7 @@
         },
         "user_id": {
           "name": "Benutzer-ID",
-          "description": "Zu löschende Zuordnungs-ID (0–65535)."
+          "description": "Zu löschende Zuordnungs-ID (0–79999)."
         }
       }
     },

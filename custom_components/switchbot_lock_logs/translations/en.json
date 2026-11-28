@@ -116,7 +116,7 @@
         },
         "user_id": {
           "name": "User ID",
-          "description": "User mapping ID from lock logs (0-65535). Lock Ultra preserves both credential bytes; compare timestamps with the app to assign names."
+          "description": "User mapping ID from lock logs (0-79999). Lock Ultra preserves both credential bytes. Lock Ultra Max uses credential type × 10000 + credential ID (e.g. 60001 = face 1, 30013 = fingerprint 13); compare timestamps with the app to assign names."
         },
         "name": {
           "name": "Name",

@@ -16,6 +16,7 @@ from .access import fingerprint_accesses
 from .const import DEFAULT_MAX_ENTRIES, DOMAIN
 from .coordinator import LogsCoordinator
 from .lock_logs.client import resolve_target
+from .lock_logs.models import MAX_USER_ID
 from .schema import vol
 from .storage import CompanionStore
 
@@ -107,7 +108,7 @@ def register_services(hass: Any) -> None:
     )
     user: dict[Any, Any] = {
         **device,
-        vol.Required("user_id"): vol.All(cv.positive_int, vol.Range(max=65535)),
+        vol.Required("user_id"): vol.All(cv.positive_int, vol.Range(max=MAX_USER_ID)),
     }
     hass.services.async_register(
         DOMAIN,
