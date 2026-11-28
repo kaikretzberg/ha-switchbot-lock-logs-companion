@@ -19,9 +19,19 @@ from .access import fingerprint_accesses
 from .const import DOMAIN
 from .coordinator import LogsCoordinator
 from .lock_logs.client import discover_locks
-from .lock_logs.models import LogEntry
+from .lock_logs.models import CREDENTIAL_SOURCES, LogEntry
 from .schema import vol
 from .storage import CompanionStore
+
+METHOD_NAMES_DE = {
+    "pin": "PIN",
+    "nfc": "NFC",
+    "fingerprint": "Fingerabdruck",
+    "duress_pin": "Notfall-PIN",
+    "duress_fingerprint": "Notfall-Fingerabdruck",
+    "face": "Gesicht",
+    "palm_vein": "Handvene",
+}
 
 
 class HistoryWizard:
@@ -43,6 +53,17 @@ class HistoryWizard:
 
     def _manager(self) -> Any:
         raise NotImplementedError
+
+    def _method(self, log: LogEntry | None) -> str:
+        """Name the credential type, so face 1 and fingerprint 13 are told apart."""
+        if log is None:
+            return ""
+        source = log.as_dict({})["source_name"]
+        if source not in CREDENTIAL_SOURCES:
+            return ""
+        if self.hass.config.language == "de":
+            source = METHOD_NAMES_DE.get(source, source)
+        return f" ({source})"
 
     async def async_step_fetch_users(
         self, user_input: dict[str, Any] | None = None
@@ -106,7 +127,7 @@ class HistoryWizard:
                     if self.hass.config.language == "de"
                     else f"Last action on: {time:%d.%m.%Y %H:%M}"
                 )
-                rows.append(f"**ID {user_id}** · {label}")
+                rows.append(f"**ID {user_id}**{self._method(log)} · {label}")
             self._history = "\n\n".join(rows)
             for user_id in self._user_ids:
                 log = latest.get(user_id)
@@ -123,7 +144,9 @@ class HistoryWizard:
                         if self.hass.config.language == "de"
                         else f"Last action on: {time:%d.%m.%Y %H:%M}"
                     )
-                self._section_titles[user_id] = f"ID {user_id} · {label}"
+                self._section_titles[user_id] = (
+                    f"ID {user_id}{self._method(log)} · {label}"
+                )
         if not self._user_ids:
             return await self.async_step_no_users()
         name_label = (

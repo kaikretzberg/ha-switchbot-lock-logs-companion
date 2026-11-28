@@ -15,9 +15,9 @@ from .lock_logs.parser import parse_response
 
 
 def restore_record(record: dict[str, Any]) -> LogEntry:
-    """Apply the Ultra decoder to old raw archives without deleting any bytes."""
+    """Apply model decoders to old raw archives without deleting any bytes."""
     original = LogEntry(**record)
-    if original.model == "lock_ultra":
+    if original.model in ("lock_ultra", "lock_ultra_max"):
         try:
             decoded = parse_response(
                 b"\x01" + bytes.fromhex(original.raw),

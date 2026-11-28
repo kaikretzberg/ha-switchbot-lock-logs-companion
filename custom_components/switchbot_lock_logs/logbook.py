@@ -1,10 +1,18 @@
-"""Describe live and imported fingerprint accesses in native Activity."""
+"""Describe live and imported credential accesses in native Activity."""
 
 from typing import Any
 
 from homeassistant.core import callback
 
 from .const import DOMAIN
+
+ICONS = {
+    "face": "mdi:face-recognition",
+    "palm_vein": "mdi:hand-back-right",
+    "pin": "mdi:dialpad",
+    "duress_pin": "mdi:dialpad",
+    "nfc": "mdi:nfc",
+}
 
 
 @callback
@@ -28,7 +36,7 @@ def async_describe_events(hass: Any, async_describe_event: Any) -> None:
             "name": data["lock_name"],
             "message": message,
             "entity_id": data.get("entity_id"),
-            "icon": "mdi:fingerprint",
+            "icon": ICONS.get(data.get("source_name", ""), "mdi:fingerprint"),
         }
 
     async_describe_event(DOMAIN, "switchbot_lock_logs_access", describe)

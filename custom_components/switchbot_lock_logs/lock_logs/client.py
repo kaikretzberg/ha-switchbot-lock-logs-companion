@@ -206,13 +206,27 @@ class LockLogsClient:
                     status = await self._send_locked(
                         device, BASE_TIME_COMMAND + base_time.to_bytes(4, "big").hex()
                     )
+                    _LOGGER.debug(
+                        "%s history cursor response: %s",
+                        self.target.model,
+                        status.hex(),
+                    )
                     if not status or status[0] not in (1, 6):
-                        raise ProtocolError("Lock rejected setting the history cursor")
+                        raise ProtocolError(
+                            "Lock rejected setting the history cursor "
+                            f"(status {status[:1].hex() or 'empty'})"
+                        )
                     records = []
                     seen: set[str] = set()
                     for _ in range(max_entries):
+                        response = await self._send_locked(device, READ_COMMAND)
+                        _LOGGER.debug(
+                            "%s history read response: %s",
+                            self.target.model,
+                            response.hex(),
+                        )
                         record = parse_response(
-                            await self._send_locked(device, READ_COMMAND),
+                            response,
                             self.target.device_id,
                             self.target.model,
                         )
