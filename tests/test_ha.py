@@ -348,6 +348,51 @@ async def test_offline_entry_setup_and_unload(hass, parent):
     await entry._async_process_on_unload(hass)
 
 
+async def test_activity_import_waits_for_startup_and_never_blocks_it(hass, parent):
+    """The Recorder commits only after startup; the import must not hold it up."""
+    from homeassistant.const import (
+        EVENT_HOMEASSISTANT_START,
+        EVENT_HOMEASSISTANT_STARTED,
+    )
+    from homeassistant.core import CoreState
+
+    imported = asyncio.Event()
+    cancelled = asyncio.Event()
+
+    async def waiting_for_recorder(self, *_):
+        imported.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    await async_setup(hass, {})
+    entry = make_entry(DOMAIN, {"device_id": parent.device.id})
+    hass.config_entries._entries[entry.entry_id] = entry
+    hass.states.async_set(parent.entity.entity_id, "unavailable")
+    assert hass.state is CoreState.not_running
+    with (
+        patch.object(
+            hass.config_entries, "async_forward_entry_setups", new_callable=AsyncMock
+        ),
+        patch.object(LogsCoordinator, "import_activity", waiting_for_recorder),
+    ):
+        assert await async_setup_entry(hass, entry)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_START)
+        async with asyncio.timeout(5):
+            await hass.async_block_till_done()
+        assert not imported.is_set()
+        hass.set_state(CoreState.running)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        async with asyncio.timeout(5):
+            await hass.async_block_till_done()
+        assert imported.is_set()
+        assert len(entry._background_tasks) == 1
+        await entry._async_process_on_unload(hass)
+    assert cancelled.is_set()
+
+
 async def test_real_sensor_platform_uses_linked_companion_device(hass, parent):
     """Register entities through HA's real entity platform and device registry."""
     import logging

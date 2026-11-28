@@ -16,6 +16,9 @@ The history transaction sets a uint32 base-time cursor using `57001401`, then
 reads records individually using `57001405`. Empty records terminate a request;
 a request makes at most 100 reads. Records are deduplicated by raw payload and
 merged into the Home Assistant Store archive before publishing entity updates.
+The Activity backfill waits for a Recorder commit barrier before saving its
+delivery checkpoint. The Recorder processes its queue only after Home Assistant has
+started, so the backfill runs as a background task after `EVENT_HOMEASSISTANT_STARTED`.
 
 Lock Pro fingerprint records use source/action/value combinations `(2, 15, 0)`
 and `(1, 15, 64)`, with credential IDs in the payload. Unknown combinations remain

@@ -3,14 +3,14 @@
 from typing import Any
 
 from homeassistant.const import Platform
-from homeassistant.core import SupportsResponse
+from homeassistant.core import SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_time_change,
 )
-from homeassistant.helpers.start import async_at_start
+from homeassistant.helpers.start import async_at_started
 
 from .access import fingerprint_accesses
 from .const import DEFAULT_MAX_ENTRIES, DOMAIN
@@ -167,7 +167,17 @@ async def async_setup_entry(hass: Any, entry: Any) -> bool:
         await manager.async_refresh()
     hass.data[DOMAIN]["coordinators"][entry.entry_id] = manager
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(async_at_start(hass, manager.import_activity))
+
+    @callback
+    def start_activity_import(_: Any) -> None:
+        # The Recorder processes its queue only after startup finishes, and the
+        # import waits for a Recorder commit barrier. A tracked task started at
+        # EVENT_HOMEASSISTANT_START therefore held up startup until its timeout.
+        entry.async_create_background_task(
+            hass, manager.import_activity(), "Import SwitchBot lock Activity"
+        )
+
+    entry.async_on_unload(async_at_started(hass, start_activity_import))
     entry.async_on_unload(entry.add_update_listener(async_options_updated))
     entry.async_on_unload(
         async_track_state_change_event(
