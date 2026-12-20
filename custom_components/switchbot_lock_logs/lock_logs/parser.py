@@ -1,6 +1,6 @@
 """Decode the format documented by the reference fork commit e1d8fa7."""
 
-from .models import LogEntry
+from .models import ULTRA_MAX_KEY_FACTOR, ULTRA_MAX_METHODS, LogEntry
 
 
 class ProtocolError(ValueError):
@@ -53,6 +53,22 @@ def parse_response(
             if len(payload) == 6
             and payload[:2] == b"\x99\x03"
             and any(payload[2:4])
+            and payload[4:] == b"\x00" * 2
+            and data[5:8] in (b"\x02\x0f\x00", b"\x01\x0f\x40")
+            else None
+        )
+    elif model == "lock_ultra_max":
+        # Keypad Vision Pro: <keypad byte> <credential type> <ID, little-endian>
+        # 00 00 on the opening sequence. The first byte differs on every analyzed
+        # model, so it is preserved in raw but not required. ID 0 is valid (first
+        # enrolled face); the key keeps credential types apart.
+        credential = int.from_bytes(payload[2:4], "little")
+        user_id = (
+            payload[1] * ULTRA_MAX_KEY_FACTOR + credential
+            if len(payload) == 6
+            and payload[0] != 0
+            and payload[1] in ULTRA_MAX_METHODS
+            and credential < ULTRA_MAX_KEY_FACTOR
             and payload[4:] == b"\x00" * 2
             and data[5:8] in (b"\x02\x0f\x00", b"\x01\x0f\x40")
             else None

@@ -29,6 +29,36 @@ RECORD = bytes.fromhex("016553f10002010164590307010000")
 OPEN_RECORD = bytes.fromhex("016553f10000020f007b0307000000")
 
 
+async def test_raw_only_ultra_max_archive_is_redecoded(hass, parent):
+    from dataclasses import asdict, replace
+
+    from custom_components.switchbot_lock_logs.access import fingerprint_accesses
+
+    store = CompanionStore(hass)
+    face = parse_response(
+        bytes.fromhex("016553f10000020f00450601000000"),
+        parent.device.id,
+        "lock_ultra_max",
+    )
+    door = parse_response(
+        bytes.fromhex("016553f10900038000000000000000"),
+        parent.device.id,
+        "lock_ultra_max",
+    )
+    # An archive written by a decoder that did not derive Max user IDs.
+    store.data["devices"][parent.device.id] = {
+        "history": [asdict(replace(face, user_id=None)), asdict(door)],
+        "users": {"60001": "Assigned name"},
+    }
+    restored = store.history(parent.device.id)
+    assert [record.raw for record in restored] == [face.raw, door.raw]
+    accesses = fingerprint_accesses(restored)
+    assert accesses == [face]
+    data = accesses[0].as_dict(store.users(parent.device.id))
+    assert data["user_name"] == "Assigned name"
+    assert data["source_name"] == "face"
+
+
 async def test_existing_ultra_archive_is_redecoded_and_mapping_survives(hass, parent):
     from dataclasses import asdict, replace
 
@@ -56,7 +86,9 @@ async def test_existing_ultra_archive_is_redecoded_and_mapping_survives(hass, pa
     assert store.users(parent.device.id) == {"267": "Assigned name"}
 
 
-@pytest.mark.parametrize("model", ["lock", "lock_pro", "lock_lite", "lock_ultra"])
+@pytest.mark.parametrize(
+    "model", ["lock", "lock_pro", "lock_lite", "lock_ultra", "lock_ultra_max"]
+)
 async def test_discovery_models(hass, parent, model):
     hass.config_entries.async_update_entry(
         parent.entry, data={**parent.entry.data, "sensor_type": model}
