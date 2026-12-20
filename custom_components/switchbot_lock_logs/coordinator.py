@@ -11,10 +11,10 @@ from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .access import fingerprint_accesses
+from .access import fingerprint_accesses, is_opening
 from .const import DOMAIN
 from .lock_logs.client import CompatibilityError, LockLogsClient
-from .lock_logs.models import LogEntry
+from .lock_logs.models import CREDENTIAL_SOURCES, LogEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +41,7 @@ class LogsCoordinator(DataUpdateCoordinator[list[LogEntry]]):
         self.sync_pending = False
         self.access_entity_id: str | None = None
         self._last_notified_access: LogEntry | None = None
+        self._last_notified_opening: LogEntry | None = None
         self.last_update_success = False
         self.last_fetch_error: dict[str, str] | None = None
         self._activity_lock = asyncio.Lock()
@@ -125,14 +126,18 @@ class LogsCoordinator(DataUpdateCoordinator[list[LogEntry]]):
                 except UpdateFailed:
                     continue
                 access = self.latest_access()
-                if access is not None and access.user_id is not None:
+                # An opening without credential never gains a person later.
+                if access is not None and (
+                    access.user_id is not None or is_opening(access)
+                ):
                     break
             access = self.latest_access()
-            if (
-                access is not None
-                and access.as_dict({})["source_name"] == "fingerprint"
-            ):
+            if access is None:
+                return
+            if access.as_dict({})["source_name"] in CREDENTIAL_SOURCES:
                 self._publish_access(access)
+            elif is_opening(access):
+                self._publish_opening(access)
         finally:
             self.sync_pending = False
             self.async_update_listeners()
@@ -169,21 +174,30 @@ class LogsCoordinator(DataUpdateCoordinator[list[LogEntry]]):
     @callback
     def _publish_access(self, record: LogEntry) -> None:
         """Expose confirmed live accesses to the companion device's Activity."""
-        from homeassistant.helpers import device_registry as dr
-
         if self._activity_contains(record):
             return
-        previous = self._last_notified_access
-        if previous is not None and (
-            previous.raw == record.raw
-            or (
-                previous.user_id == record.user_id
-                and abs(previous.timestamp - record.timestamp) <= 15
-                and previous.as_dict({})["action_name"]
-                != record.as_dict({})["action_name"]
-            )
-        ):
+        if _same_opening(self._last_notified_access, record, "user_id"):
             return
+        self._last_notified_access = record
+        if self._activity_recorder("switchbot_lock_logs_access") is not None:
+            self._remember_activity(record)
+        self._fire_live("switchbot_lock_logs_access", record)
+
+    @callback
+    def _publish_opening(self, record: LogEntry) -> None:
+        """Announce a live opening without credential, e.g. from inside.
+
+        Not part of Activity: it names no person.
+        """
+        if _same_opening(self._last_notified_opening, record, "source_name"):
+            return
+        self._last_notified_opening = record
+        self._fire_live("switchbot_lock_logs_opening", record)
+
+    @callback
+    def _fire_live(self, event_type: str, record: LogEntry) -> None:
+        from homeassistant.helpers import device_registry as dr
+
         device = (
             dr.async_get(self.hass).async_get_device_by_identifier(
                 (DOMAIN, self.target.device_id), self.config_entry.entry_id
@@ -191,11 +205,8 @@ class LogsCoordinator(DataUpdateCoordinator[list[LogEntry]]):
             if self.config_entry is not None
             else None
         )
-        self._last_notified_access = record
-        if self._activity_recorder("switchbot_lock_logs_access") is not None:
-            self._remember_activity(record)
         self.hass.bus.async_fire(
-            "switchbot_lock_logs_access",
+            event_type,
             {
                 **record.as_dict(self.store.users(self.target.device_id)),
                 "device_id": device.id if device else self.target.device_id,
@@ -353,3 +364,18 @@ class LogsCoordinator(DataUpdateCoordinator[list[LogEntry]]):
                     self.target.device_id, self._activity_records
                 )
                 self._activity_dirty = False
+
+
+def _same_opening(previous: LogEntry | None, record: LogEntry, key: str) -> bool:
+    """The unlock and unlatch of one opening are announced once."""
+    if previous is None:
+        return False
+    if previous.raw == record.raw:
+        return True
+    before = previous.as_dict({})
+    current = record.as_dict({})
+    return (
+        before[key] == current[key]
+        and abs(previous.timestamp - record.timestamp) <= 15
+        and before["action_name"] != current["action_name"]
+    )

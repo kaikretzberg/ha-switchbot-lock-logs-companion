@@ -9,7 +9,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .access import fingerprint_accesses
+from .access import fingerprint_accesses, openings
 from .const import DOMAIN
 from .coordinator import LogsCoordinator
 from .lock_logs.client import target_available
@@ -64,7 +64,7 @@ class LogSensor(CoordinatorEntity[LogsCoordinator], SensorEntity):
             ]
         if key == "last_access":
             self._attr_icon = "mdi:fingerprint"
-            self._unrecorded_attributes = frozenset({"accesses", "history"})
+            self._unrecorded_attributes = frozenset({"accesses", "history", "openings"})
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -129,6 +129,20 @@ class LogSensor(CoordinatorEntity[LogsCoordinator], SensorEntity):
                 }
                 for r in records[:100]
             ]
+            # Openings without a person (e.g. from inside), for own protocols.
+            opened = []
+            for record in openings(self.coordinator.data or [])[:20]:
+                values = record.as_dict({})
+                opened.append(
+                    {
+                        "source_name": values["source_name"],
+                        "action_name": values["action_name"],
+                        "timestamp": record.timestamp,
+                        "time": dt_util.as_local(
+                            datetime.fromtimestamp(record.timestamp, UTC)
+                        ).strftime("%d.%m.%Y %H:%M:%S"),
+                    }
+                )
             return {
                 "switchbot_access_history": True,
                 "language": self.coordinator.hass.config.language,
@@ -140,6 +154,7 @@ class LogSensor(CoordinatorEntity[LogsCoordinator], SensorEntity):
                 "sync_pending": self.coordinator.sync_pending,
                 "accesses": [r.as_dict(users) for r in records[:100]],
                 "history": history,
+                "openings": opened,
                 "last_access_local": history[0]["time"] if history else None,
                 "last_access_user_id": records[0].user_id if records else None,
                 "last_access_time": datetime.fromtimestamp(

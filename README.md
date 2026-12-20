@@ -21,8 +21,10 @@ Home Assistant entities, cards and automations.
 - Your lock is already configured in **SwitchBot Bluetooth** and reachable
   through Home Assistant Bluetooth or a compatible Bluetooth proxy.
 - For fingerprint access names: a **SwitchBot Lock Pro or Lock Ultra** with a fingerprint keypad.
+  A **Lock Ultra Max** with Keypad Vision Pro also names fingerprint, face and
+  palm vein openings; PIN and NFC follow the predicted credential order.
   Other recognized SwitchBot lock models can expose their available history;
-  the access view requires a fingerprint record with a user ID.
+  the access view requires a credential record with a user ID.
 - **HACS** for the recommended installation.
 
 A Matter-only connection does not provide the Bluetooth history used here.
@@ -66,7 +68,9 @@ The **Last access** entity has `last_access_time` (ISO timestamp),
 `last_access_local` (time in your HA time zone), `last_access_user_id`,
 `history` (newest 100 fingerprint accesses), `access_count` (total accesses) and
 `sync_pending` (a new access is being fetched). The archive continues growing
-beyond the 100 entries exposed in the entity.
+beyond the 100 entries exposed in the entity. `openings` lists the newest 20
+openings without a person (Lock Ultra Max: `button`, `manual` knob, `app`) with
+`source_name`, `action_name`, `timestamp` and `time`.
 
 When HA detects an unlock, the integration starts a small Bluetooth history
 request immediately and retries delayed records. No separate automation is
@@ -115,6 +119,10 @@ have multiple locks. A state trigger on the entity's **`last_access_time`**
 attribute is another option; the name alone does not change when the same user
 opens twice.
 
+**`switchbot_lock_logs_opening`** fires for a live opening without a person, for
+example from inside with the lock's button. `source_name` is `button`, `manual`
+(knob) or `app` (app or Home Assistant). It is not shown in Activity.
+
 Under **Developer tools → Actions**:
 
 | Action | Purpose |
@@ -161,8 +169,10 @@ Report problems in [GitHub Issues](https://github.com/kaikretzberg/ha-switchbot-
 - Dein Schloss ist in **SwitchBot Bluetooth** eingerichtet und über Bluetooth
   oder einen kompatiblen Bluetooth-Proxy erreichbar.
 - Für Namen bei Fingerabdruck-Zutritten: **SwitchBot Lock Pro oder Lock Ultra** mit Fingerabdruck-Keypad.
+  Ein **Lock Ultra Max** mit Keypad Vision Pro benennt zusätzlich Öffnungen per
+  Fingerabdruck, Gesicht und Venenscan; PIN und NFC folgen der vermuteten Reihenfolge.
   Andere erkannte SwitchBot-Schlossmodelle können ihren verfügbaren Verlauf
-  liefern; die Zutrittsansicht benötigt Fingerabdruck-Ereignisse mit Benutzer-ID.
+  liefern; die Zutrittsansicht benötigt Zutrittsereignisse mit Benutzer-ID.
 - **HACS** für die empfohlene Installation.
 
 Eine reine Matter-Verbindung liefert diese Bluetooth-Historie nicht.
@@ -209,6 +219,9 @@ Die Entität **Letzter Zutritt** enthält `last_access_time` (ISO-Zeitstempel),
 `last_access_user_id`, `history` (neueste 100 Fingerabdruck-Zutritte),
 `access_count` (Gesamtzahl Zutritte) und `sync_pending` (ein neuer Zutritt wird
 abgerufen). Das Archiv wächst über die 100 Einträge im Attribut hinaus weiter.
+`openings` enthält die neuesten 20 Öffnungen ohne Person (Lock Ultra Max:
+`button`, `manual` für den Knauf, `app`) mit `source_name`, `action_name`,
+`timestamp` und `time`.
 
 Sobald HA eine Entriegelung erkennt, startet ein kleiner Bluetooth-Abruf.
 Verzögert verfügbare Einträge werden erneut abgefragt. Eine eigene Automation
@@ -257,6 +270,11 @@ Es enthält `user_name`, `user_id`, `timestamp` und `entity_id`. Bei mehreren
 Schlössern nach `entity_id` filtern. Alternativ auf Änderungen des Attributs
 **`last_access_time`** reagieren. Der Name allein ändert sich bei zwei
 Öffnungen derselben Person nicht.
+
+**`switchbot_lock_logs_opening`** wird bei einer Live-Öffnung ohne Person
+ausgelöst, etwa von innen mit der Taste am Schloss. `source_name` ist `button`,
+`manual` (Knauf) oder `app` (App oder Home Assistant). In der Aktivität erscheint
+sie nicht.
 
 Unter **Entwicklerwerkzeuge → Aktionen** stehen bereit:
 
